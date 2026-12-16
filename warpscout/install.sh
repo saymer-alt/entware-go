@@ -51,6 +51,17 @@ else
 
     api="https://api.github.com/repos/${REPO}/releases/tags/${RELEASE_TAG}"
     prefix="https://github.com/${REPO}/releases/download/${RELEASE_TAG}/"
+    validate_asset_source() {
+        # Shared by the jq and no-jq paths: the asset must carry the strict
+        # canonical name and resolve exactly to the official release location.
+        _vas_url="$1"
+        _vas_name="$(basename "${_vas_url}")"
+        printf '%s\n' "${_vas_name}" |
+            grep -Eq '^warpscout_[0-9]+\.[0-9]+\.[0-9]+-[0-9]+_aarch64-3\.10\.ipk$' ||
+            die "unexpected WARPSCOUT asset name"
+        [ "${_vas_url}" = "${prefix}${_vas_name}" ] ||
+            die "unexpected WARPSCOUT asset download URL"
+    }
 
     cleanup_dir="$(umask 077; mktemp -d "${TMPDIR:-/tmp}/warpscout-install.XXXXXX")" ||
         die "could not create private download directory"
@@ -82,26 +93,13 @@ else
         if [ "${asset_digest}" = "null" ]; then
             asset_digest=""
         fi
-        printf '%s\n' "${asset_name}" | grep -Eq '^warpscout_[0-9]+\.[0-9]+\.[0-9]+-[0-9]+_aarch64-3\.10\.ipk$' ||
-            die "unexpected WARPSCOUT asset name"
-        if [ -n "${asset_digest}" ]; then
-            printf '%s\n' "${asset_digest}" | grep -Eq '^sha256:[0-9a-f]{64}$' ||
-                die "missing or invalid GitHub SHA-256 digest"
-        fi
-        [ "${asset_url}" = "${prefix}${asset_name}" ] || die "unexpected WARPSCOUT asset download URL"
+        validate_asset_source "${asset_url}"
     else
         asset_url="$(grep -o 'https://[^"]*warpscout_[^"]*_aarch64-3\.10\.ipk' "${release_json}" | head -n 1 || true)"
-        # Without jq the release is not parsed structurally, so constrain the
-        # download source to the official release location even in this mode.
+        # Without jq the release is not parsed structurally, so apply the
+        # same shared source validation as the jq path.
         if [ -n "${asset_url}" ]; then
-            case "${asset_url}" in
-                "${prefix}"*) ;;
-                *) die "unexpected WARPSCOUT asset download URL" ;;
-            esac
-            case "$(basename "${asset_url}")" in
-                warpscout_[0-9]*.[0-9]*.[0-9]*-*_aarch64-3.10.ipk) ;;
-                *) die "unexpected WARPSCOUT asset name" ;;
-            esac
+            validate_asset_source "${asset_url}"
         fi
         say "==> WARNING: jq is not available; the GitHub asset SHA-256 cannot be verified on this download"
     fi
