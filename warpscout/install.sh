@@ -91,6 +91,18 @@ else
         [ "${asset_url}" = "${prefix}${asset_name}" ] || die "unexpected WARPSCOUT asset download URL"
     else
         asset_url="$(grep -o 'https://[^"]*warpscout_[^"]*_aarch64-3\.10\.ipk' "${release_json}" | head -n 1 || true)"
+        # Without jq the release is not parsed structurally, so constrain the
+        # download source to the official release location even in this mode.
+        if [ -n "${asset_url}" ]; then
+            case "${asset_url}" in
+                "${prefix}"*) ;;
+                *) die "unexpected WARPSCOUT asset download URL" ;;
+            esac
+            case "$(basename "${asset_url}")" in
+                warpscout_[0-9]*.[0-9]*.[0-9]*-*_aarch64-3.10.ipk) ;;
+                *) die "unexpected WARPSCOUT asset name" ;;
+            esac
+        fi
         say "==> WARNING: jq is not available; the GitHub asset SHA-256 cannot be verified on this download"
     fi
 

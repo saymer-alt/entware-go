@@ -27,6 +27,15 @@ def make_release_json(digest=None):
     return json.dumps({'name': 'latest', 'assets': [asset]}, separators=(',', ':'))
 
 
+def make_release_json_with_url(url, digest=None):
+    """Release metadata whose single asset points at an arbitrary URL."""
+    asset = {'name': ASSET_NAME, 'uploader': {'login': 'system'},
+             'browser_download_url': url}
+    if digest is not None:
+        asset['digest'] = 'sha256:' + digest
+    return json.dumps({'name': 'latest', 'assets': [asset]}, separators=(',', ':'))
+
+
 class InstallerTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -127,6 +136,19 @@ printf fixture > "$target"
         result = self.run_install({'RELEASE_JSON': make_release_json(None)})
         self.assertEqual(result.returncode, 0, result.stderr.decode())
         self.assertIn(b'without checksum verification', result.stdout)
+
+    def test_fallback_without_jq_foreign_url_refuses(self):
+        # Without jq the asset URL still must come from the official release
+        # location; a hostile or mirrored source is refused before download.
+        hostile = ('https://downloads.evil.example/mirror/latest/'
+                   'warpscout_0.16.0-1_aarch64-3.10.ipk')
+        result = self.run_install(env=dict(
+            self.no_jq_env(),
+            RELEASE_JSON=make_release_json_with_url(hostile)))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b'unexpected WARPSCOUT asset download URL',
+                      result.stderr)
+        self.assertFalse((self.root/'calls').exists())
 
     def test_fallback_broken_jq_fails_closed(self):
         self.tool('jq', 'exit 1')
