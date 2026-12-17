@@ -58,8 +58,8 @@ else
         # digest. _vas_name may be empty (no-jq path): the URL basename is
         # used instead; a parsed JSON name is cross-checked against the URL.
         _vas_url="$1"
-        _vas_json_name="$2"
-        _vas_digest="$3"
+        _vas_json_name="${2:-}"
+        _vas_digest="${3:-}"
         _vas_name="$(basename "${_vas_url}")"
         if [ -n "${_vas_json_name}" ] && [ "${_vas_json_name}" != "${_vas_name}" ]; then
             die "unexpected WARPSCOUT asset download URL"
