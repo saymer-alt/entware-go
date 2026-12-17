@@ -24,7 +24,7 @@ WARPSCOUT публикуется как IPK для Entware `aarch64-3.10`. Эт�
 
 **[Практическое руководство на русском: поиск зарубежного Cloudflare NODE через AWG на Keenetic, оценка результатов и экспорт конфигурации](https://github.com/saymer-alt/link-generators/blob/main/docs/WARPSCOUT-KEENETIC.md).**
 
-Новые версии проверяются каждые шесть часов. Установщик может выбрать пакет из Entware feed, даже если в GitHub уже есть более новая версия; для проверки обновлений предусмотрен отдельный `warpscout/update.sh` (см. [известное ограничение #21](https://github.com/saymer-alt/entware-go/issues/21)). Файл `/opt/etc/warpscout/warpscout-account.json` содержит приватные данные аккаунта — не публикуйте его.
+Новые версии проверяются каждые шесть часов. Установщик может выбрать пакет из Entware feed, даже если в GitHub уже есть более новая версия; для проверки обновлений предусмотрен отдельный `warpscout/update.sh` (см. [известное ограничение #21](https://github.com/saymer-alt/entware-go/issues/21)); в GitHub-fallback установщик проверяет публикуемый SHA-256 ассета при наличии `jq` и отказывается от установки при несовпадении контрольной суммы или неожиданном URL загрузки. Файл `/opt/etc/warpscout/warpscout-account.json` содержит приватные данные аккаунта — не публикуйте его.
 
 ## TeleMT и TeleMT Panel Lite (ARM64)
 
