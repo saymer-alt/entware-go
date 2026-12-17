@@ -137,6 +137,28 @@ printf fixture > "$target"
         self.assertEqual(result.returncode, 0, result.stderr.decode())
         self.assertIn(b'without checksum verification', result.stdout)
 
+    def test_fallback_json_name_mismatch_refuses(self):
+        # The URL filename must match the parsed JSON asset name exactly;
+        # a substituted download location is refused before any download.
+        hostile = ('https://github.com/saymer-alt/entware-go/releases/download/latest/'
+                   'warpscout_9.9.9-1_aarch64-3.10.ipk')
+        result = self.run_install(env=dict(
+            self.env,
+            RELEASE_JSON=make_release_json_with_url(hostile)))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b'unexpected WARPSCOUT asset download URL', result.stderr)
+        self.assertFalse((self.root/'calls').exists())
+
+    def test_fallback_malformed_digest_refuses_before_download(self):
+        # A parsed digest that is not a well-formed sha256:<64 hex> value
+        # must fail closed before the asset is downloaded.
+        result = self.run_install(env=dict(
+            self.env,
+            RELEASE_JSON=make_release_json(digest='not-a-real-digest')))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b'missing or invalid GitHub SHA-256 digest', result.stderr)
+        self.assertFalse((self.root/'calls').exists())
+
     def test_fallback_without_jq_foreign_url_refuses(self):
         # Without jq the asset URL still must come from the official release
         # location; a hostile or mirrored source is refused before download.

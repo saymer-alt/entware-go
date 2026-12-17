@@ -53,14 +53,26 @@ else
     prefix="https://github.com/${REPO}/releases/download/${RELEASE_TAG}/"
     validate_asset_source() {
         # Shared by the jq and no-jq paths: the asset must carry the strict
-        # canonical name and resolve exactly to the official release location.
+        # canonical name, resolve exactly to the official release location,
+        # and, when the parsed release supplies it, a well-formed SHA-256
+        # digest. _vas_name may be empty (no-jq path): the URL basename is
+        # used instead; a parsed JSON name is cross-checked against the URL.
         _vas_url="$1"
+        _vas_json_name="$2"
+        _vas_digest="$3"
         _vas_name="$(basename "${_vas_url}")"
+        if [ -n "${_vas_json_name}" ] && [ "${_vas_json_name}" != "${_vas_name}" ]; then
+            die "unexpected WARPSCOUT asset download URL"
+        fi
         printf '%s\n' "${_vas_name}" |
             grep -Eq '^warpscout_[0-9]+\.[0-9]+\.[0-9]+-[0-9]+_aarch64-3\.10\.ipk$' ||
             die "unexpected WARPSCOUT asset name"
         [ "${_vas_url}" = "${prefix}${_vas_name}" ] ||
             die "unexpected WARPSCOUT asset download URL"
+        if [ -n "${_vas_digest}" ]; then
+            printf '%s\n' "${_vas_digest}" | grep -Eq '^sha256:[0-9a-f]{64}$' ||
+                die "missing or invalid GitHub SHA-256 digest"
+        fi
     }
 
     cleanup_dir="$(umask 077; mktemp -d "${TMPDIR:-/tmp}/warpscout-install.XXXXXX")" ||
@@ -93,7 +105,7 @@ else
         if [ "${asset_digest}" = "null" ]; then
             asset_digest=""
         fi
-        validate_asset_source "${asset_url}"
+        validate_asset_source "${asset_url}" "${asset_name}" "${asset_digest}"
     else
         asset_url="$(grep -o 'https://[^"]*warpscout_[^"]*_aarch64-3\.10\.ipk' "${release_json}" | head -n 1 || true)"
         # Without jq the release is not parsed structurally, so apply the
