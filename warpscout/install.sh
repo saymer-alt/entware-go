@@ -28,7 +28,7 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 
 command -v opkg >/dev/null 2>&1 || die "opkg not found; Entware is required"
-command -v curl >/dev/null 2>&1 || die "curl not found; install it first: opkg update && opkg install curl ca-bundle"
+command -v curl >/dev/null 2>&1 || die "curl not found; install it first: opkg update && opkg install curl libcurl ca-bundle"
 
 arch="$(uname -m 2>/dev/null || true)"
 [ "${arch}" = "aarch64" ] || die "unsupported CPU architecture: ${arch:-unknown}; WARPSCOUT package is aarch64-only"
@@ -87,17 +87,22 @@ else
     asset_digest=""
     asset_url=""
     if command -v jq >/dev/null 2>&1; then
-        # Parse the release structurally and take the single ARM64 WARPSCOUT
-        # asset; same validation rules as warpscout/update.sh.
+        # Entware jq is built without Oniguruma: do not use test()/match().
+        # Select candidates by prefix/suffix only; strict name, URL and
+        # SHA-256 validation is performed by validate_asset_source below.
         jq -er '
-            [ .assets[] | select(.name | type == "string" and test("^warpscout_[0-9]+[.][0-9]+[.][0-9]+-[0-9]+_aarch64-3[.]10[.]ipk$")) ] as $items
+            [ .assets[]
+              | select(.name | type == "string")
+              | select(.name | startswith("warpscout_"))
+              | select(.name | endswith("_aarch64-3.10.ipk"))
+            ] as $items
             | if ($items | length) != 1 then
                   error("expected exactly one ARM64 WARPSCOUT IPK")
               else
                   $items[0]
               end
             | .name, .digest, .browser_download_url
-        ' "${release_json}" > "${cleanup_dir}/asset.fields" 2>/dev/null ||
+        ' "${release_json}" > "${cleanup_dir}/asset.fields" ||
             die "missing, ambiguous, or malformed WARPSCOUT GitHub release asset"
         asset_name="$(sed -n '1p' "${cleanup_dir}/asset.fields")"
         asset_digest="$(sed -n '2p' "${cleanup_dir}/asset.fields")"
