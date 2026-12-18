@@ -42,13 +42,24 @@ curl -fSsL --retry 3 --connect-timeout 15 -o "$stage/release.json" "$API" || die
 # Parse JSON structurally. GitHub REST normally returns compact one-line JSON;
 # parsing it with awk/grep silently fails despite pretty-printed test fixtures.
 jq -er '
-    [ .assets[] | select(.name | type == "string" and test("^warpscout_[0-9]+[.][0-9]+[.][0-9]+-[0-9]+_aarch64-3[.]10[.]ipk$")) ] as $items
+    # Entware jq may lack Oniguruma. Match N.N.N-R using literal splits.
+    def digits: length > 0 and all(explode[]; . >= 48 and . <= 57);
+    def warpscout_ipk:
+        select(type == "string")
+        | select(startswith("warpscout_") and endswith("_aarch64-3.10.ipk"))
+        | ltrimstr("warpscout_") | rtrimstr("_aarch64-3.10.ipk")
+        | split("-")
+        | length == 2 and (.[1] | digits)
+          and (.[0] | split(".") | length == 3 and all(.[]; digits));
+    [ .assets[] | select(.name | warpscout_ipk) ] as $items
     | if ($items | length) != 1 then
           error("expected exactly one ARM64 WARPSCOUT IPK")
       else
           $items[0]
       end
-    | .name, .digest, .browser_download_url
+    | (.name, .digest, .browser_download_url)
+    | if type == "string" and all(explode[]; . >= 32 and . != 127)
+      then . else error("invalid release asset field") end
 ' "$stage/release.json" > "$stage/asset.fields" || die 'missing, ambiguous, or malformed WARPSCOUT GitHub release asset'
 
 name="$(sed -n '1p' "$stage/asset.fields")"
